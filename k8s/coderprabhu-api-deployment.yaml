@@ -18,6 +18,7 @@ spec:
     spec:
       containers:
       - name: coderprabhu-api-app
+        # Cloud Build replaces :latest with the build's :$BUILD_ID tag before applying (cloudbuild.yaml step 3).
         image: gcr.io/all-projects-292200/coderprabhu-api:latest
         imagePullPolicy: Always
         ports:

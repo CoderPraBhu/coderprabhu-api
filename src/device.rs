@@ -22,7 +22,7 @@ pub struct DeviceParser {
 
 impl DeviceParser {
     pub fn new() -> Result<Self, Box<dyn Error + Send + Sync>> {
-        let regexes: Regexes = serde_yaml::from_str(REGEXES_YAML)?;
+        let regexes: Regexes = serde_yaml_ng::from_str(REGEXES_YAML)?;
         let ua = user_agent::Builder::new()
             .push_all(regexes.user_agent_parsers)?
             .build()?;

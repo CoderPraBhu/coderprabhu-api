@@ -18,8 +18,9 @@ Default branch of this repo: `main`.
 ## Stack
 
 - axum (HTTP) on tokio (2 worker threads), the official `mongodb` crate (rustls), serde, chrono + chrono-tz,
-  tower-http (CORS), tracing, `ua-parser` with uap-core's `regexes.yaml` for User-Agent parsing
-- Image: multi-stage `Dockerfile` (rust builder → `gcr.io/distroless/cc-debian12:nonroot`), built and deployed by
+  tower-http (CORS), tracing, `ua-parser` with uap-core's `regexes.yaml` (read with `serde_yaml_ng`; `serde_yaml` is deprecated) for User-Agent parsing
+- Image: multi-stage `Dockerfile` (`rust:1-trixie` builder → `gcr.io/distroless/cc-debian13:nonroot`;
+  keep both on the same Debian release, a newer builder glibc breaks the binary), built and deployed by
   `cloudbuild.yaml` (tags `:latest` and `:$BUILD_ID`, deploys `:$BUILD_ID`, waits for the rollout)
 
 ## Commands
@@ -72,6 +73,8 @@ Code layout: `src/main.rs` (config, runtime, graceful shutdown), `src/routes.rs`
 - The `Dockerfile` caches dependencies with a stub `main.rs`, then `touch`es `src/main.rs` before the real build:
   without that, `COPY` keeps older mtimes and cargo ships the stub (this caused a CrashLoopBackOff once).
   A build-stage smoke test fails the image if the binary exits within 3 s. Keep both.
+- The stub build appends `[lints.cargo] unused_dependencies = "allow"` to its copy of `Cargo.toml` (the stub uses
+  no dependency, so cargo warned once per dependency in Cloud Build); the real build re-copies the original manifest.
 - Cloud Build deploys the immutable `:$BUILD_ID` tag (it rewrites `:latest` in the manifest before `kubectl apply`),
   so every build rolls out a new pod, then waits for `kubectl rollout status` and fails if the pod doesn't get ready.
   Check what's live with `kubectl get deployment coderprabhu-api-app -o wide` (image tag = build ID).

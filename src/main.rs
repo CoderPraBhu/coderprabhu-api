@@ -10,6 +10,7 @@ use std::io::IsTerminal;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use tracing_subscriber::EnvFilter;
 
 use crate::device::DeviceParser;
@@ -57,14 +58,27 @@ fn mongodb_uri() -> String {
             let var = |name: &str| env::var(name).unwrap_or_default();
             format!(
                 "mongodb+srv://{}:{}@{host}/{}?{}",
-                var("MONGODB_USER"),
-                var("MONGODB_PASSWORD"),
+                encode_userinfo(&var("MONGODB_USER")),
+                encode_userinfo(&var("MONGODB_PASSWORD")),
                 var("MONGODB_DB_NAME"),
                 var("MONGODB_OPTIONS"),
             )
         }
         Err(_) => env::var("MONGODB_URI").unwrap_or_else(|_| LOCAL_MONGODB_URI.to_owned()),
     }
+}
+
+/// Everything except RFC 3986 unreserved characters.
+const USERINFO: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'.')
+    .remove(b'_')
+    .remove(b'~');
+
+/// Percent-encodes a user name or password, so `@`, `:` or `/` in it cannot break the URI.
+/// The driver decodes it again.
+fn encode_userinfo(s: &str) -> String {
+    utf8_percent_encode(s, USERINFO).to_string()
 }
 
 /// Kubernetes sends SIGTERM (after the 5s preStop sleep); finish in-flight requests, then exit.
@@ -85,4 +99,15 @@ async fn shutdown_signal() {
         () = terminate => {},
     }
     tracing::info!("Shutdown signal received");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn userinfo_is_percent_encoded() {
+        assert_eq!(encode_userinfo("plain-user_1.x~"), "plain-user_1.x~");
+        assert_eq!(encode_userinfo("p@ss:w/rd?#%"), "p%40ss%3Aw%2Frd%3F%23%25");
+    }
 }

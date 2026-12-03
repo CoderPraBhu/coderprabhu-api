@@ -24,34 +24,20 @@ spec:
         - containerPort: 8080
         lifecycle:
           preStop:
-            exec:
-              command: ["sh","-c","sleep 5"]
+            # Native sleep: the distroless image has no shell for `sh -c "sleep 5"`.
+            sleep:
+              seconds: 5
+        # Rust binary: ~26Mi RSS idle, ~27Mi after a 500-request burst (measured locally).
         resources:
           requests:
             cpu: "0.02"
-            memory: "150Mi"
+            memory: "32Mi"
           limits:
-            cpu: "0.6"  
-            memory: "250Mi" 
+            cpu: "0.6"
+            memory: "64Mi"
         env:
-        - name: SPRING_PROFILES_ACTIVE
-          value: "prod"    
-        - name: BPL_JVM_HEAD_ROOM
-          value: "10"  
-        - name: BPL_JVM_LOADED_CLASS_COUNT
-          value: "35"  
-        - name: BPL_JVM_THREAD_COUNT
-          value: "10"  
-        - name: JAVA_TOOL_OPTIONS
-          value: >-
-                -XX:ReservedCodeCacheSize=40M
-                -XX:MaxMetaspaceSize=65M
-                -Xlog:gc
-                -Xms45m
-                -Xmx50m
-                -Xss256k
-                -XX:MaxRAM=170M
-                -XX:TieredStopAtLevel=1
+        - name: RUST_LOG
+          value: "info"
         # From Secret
         - name: MONGODB_USER
           valueFrom:
@@ -79,20 +65,18 @@ spec:
             configMapKeyRef:
               name: mongodb-atlas-config
               key: CODERPRABHU_DB_NAME  # Change per app
-        envFrom:
-          - configMapRef:
-               name: coderprabhu-api-log-level
+        # Same paths as Spring Actuator; the binary starts in well under a second.
         livenessProbe:
           httpGet:
             port: 8080
             path: /actuator/health/liveness
-          initialDelaySeconds: 40
+          initialDelaySeconds: 5
           periodSeconds: 10
-          timeoutSeconds: 15
+          timeoutSeconds: 5
         readinessProbe:
           httpGet:
             port: 8080
             path: /actuator/health/readiness
-          initialDelaySeconds: 60
+          initialDelaySeconds: 2
           periodSeconds: 10
-          timeoutSeconds: 15
+          timeoutSeconds: 5

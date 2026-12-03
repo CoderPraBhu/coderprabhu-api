@@ -16,7 +16,8 @@ Default branch of this repo: `main`.
 
 - Spring Boot 4.x (web, data-mongodb, security, actuator), Lombok, `uap-java` for User-Agent parsing
 - Gradle via the wrapper (`./gradlew`); `sourceCompatibility = '21'`, runs fine on newer JDKs
-- Container image built with Jib (`jib` block in `build.gradle`)
+- Deployed image: the Rust port, built from `rust/Dockerfile` by `cloudbuild.yaml` (tags `:latest` and
+  `:$BUILD_ID`). The Java app's Jib config (`jib` block in `build.gradle`) is kept for a rollback build.
 
 ## Commands
 

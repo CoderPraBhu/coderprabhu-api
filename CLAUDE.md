@@ -68,6 +68,33 @@ Code layout: `controllers/` (IndexController, VisitorController), `services/Visi
 - Gradle wrapper: `./gradlew wrapper --gradle-version latest`.
 - A major-version jump (e.g. Spring Boot 4 -> 5) is its own PR.
 
+## Rust port (`rust/`)
+
+`rust/` is a Rust port of the same API (axum + tokio + the official `mongodb` crate), meant to
+replace the JVM to cut memory. Same endpoints, response shapes, database (`CoderPraBhuApi`) and
+collection (`visitor`). `docs/RUST_VS_JAVA.md` explains the code for Java developers and lists
+the intentional behaviour differences.
+
+```bash
+cd rust
+cargo build --release            # binary: target/release/coderprabhu-api
+cargo test                       # unit + router tests (no MongoDB needed)
+cargo clippy --all-targets -- -D warnings
+cargo fmt
+./target/release/coderprabhu-api # serves :8080 against mongodb://localhost:27017
+```
+
+- Config by env var: `PORT` (default 8080), `RUST_LOG` (default `info`), and either the prod
+  `MONGODB_HOST`/`MONGODB_USER`/`MONGODB_PASSWORD`/`MONGODB_DB_NAME`/`MONGODB_OPTIONS` set
+  (builds the `mongodb+srv://` URI like `application-prod.yaml`) or `MONGODB_URI`.
+- The database name is hardcoded to `CoderPraBhuApi`, like `MongoConfig.getDatabaseName()`.
+- `rust/regexes.yaml` is uap-core's User-Agent data, embedded into the binary at compile time.
+  To refresh it, copy `regexes.yaml` from https://github.com/ua-parser/uap-core.
+- Dependency updates: `cargo update` (within semver), `cargo update --dry-run --verbose` (lists newer
+  incompatible versions). Commit `Cargo.lock`.
+- Memory check: `node e2e-scripts/burst.cjs coderprabhu-api` from the workspace (reads `VmRSS`
+  at idle and after a burst of requests).
+
 ## Conventions
 
 - Work on a branch (`deps/...`, `tests/...`, `docs/...`) and open a PR to `main`.

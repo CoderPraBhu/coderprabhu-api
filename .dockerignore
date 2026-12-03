@@ -1,0 +1,10 @@
+# The image build only needs Cargo.toml, Cargo.lock, regexes.yaml and src/.
+target
+.git
+.gitignore
+.dockerignore
+Dockerfile
+cloudbuild.yaml
+docs
+k8s
+*.md

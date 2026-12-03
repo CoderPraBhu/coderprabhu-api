@@ -1,17 +1,18 @@
 # Rust vs Java, using this API as the example
 
-This repo has the same API twice: the Spring Boot app in `src/main/java` and its Rust port in `rust/`.
+This API used to be a Spring Boot app; it is now Rust. The Java code is kept on the `prerust` branch
+(`src/main/java` there), so both versions can be read side by side.
 This page walks through the differences a Java developer notices first, with pointers into both.
 
-| Java file | Rust counterpart |
-|-----------|------------------|
-| `CoderprabhuApiApplication` | `rust/src/main.rs` (`main`, runtime, shutdown) |
-| `IndexController`, `VisitorController`, `VisitorService` | `rust/src/routes.rs` |
-| `VisitorRepository`, `VisitorTemplate`, `MongoConfig` | `rust/src/store.rs` |
-| `uap-java` `Parser` bean | `rust/src/device.rs` |
+| Java file (branch `prerust`) | Rust counterpart |
+|------------------------------|------------------|
+| `CoderprabhuApiApplication` | `src/main.rs` (`main`, runtime, shutdown) |
+| `IndexController`, `VisitorController`, `VisitorService` | `src/routes.rs` |
+| `VisitorRepository`, `VisitorTemplate`, `MongoConfig` | `src/store.rs` |
+| `uap-java` `Parser` bean | `src/device.rs` |
 | `application.yaml` / `application-prod.yaml` | env vars read in `main.rs` (`mongodb_uri`) |
-| `build.gradle` | `rust/Cargo.toml` |
-| Jib image | `rust/Dockerfile` |
+| `build.gradle` | `Cargo.toml` |
+| Jib image | `Dockerfile` |
 
 ## 1. Memory: garbage collector vs ownership
 
@@ -180,9 +181,14 @@ no JVM, no shell. Startup is parsing the regexes plus opening the listener, whic
 
 ## 9. Why memory is so much lower
 
-Measured locally with `e2e-scripts/burst.cjs` (RSS at idle, then after 500 requests, 20 at a time):
-see the numbers in the PR that introduced `rust/`. Where the JVM's memory goes, and why Rust doesn't
-pay it:
+Measured locally on the same machine and database (RSS at idle, then after 500 requests, 20 at a time):
+
+| | idle | after burst | startup |
+|---|---|---|---|
+| Java (prod `JAVA_TOOL_OPTIONS`) | 178 MB | 188 MB | 3.5 s |
+| Rust (release build) | 26 MB | 27 MB | 86 ms |
+
+The pod's memory limit went from 250Mi to 64Mi. Where the JVM's memory goes, and why Rust doesn't pay it:
 
 - **Heap headroom.** A GC needs free space to work in; Rust frees memory at the point of last use.
 - **Metaspace and code cache.** Class metadata and JIT-compiled code; Rust is compiled ahead of time.
@@ -199,5 +205,5 @@ pay it:
 - The IPv6 loopback prints as `::1` instead of Java's `0:0:0:0:0:0:0:1` (only seen locally;
   behind the load balancer the IP comes from `X-Forwarded-For`).
 - Unknown paths return an empty 404 instead of Spring's JSON error body.
-- User-Agent regexes come from current uap-core (embedded at `rust/regexes.yaml`), which is newer than
+- User-Agent regexes come from current uap-core (embedded from `regexes.yaml`), which is newer than
   the copy bundled in `uap-java` 1.6.1, so very new browsers may get better names.

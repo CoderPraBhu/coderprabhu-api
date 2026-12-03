@@ -1,16 +1,41 @@
 steps:
-# Step 1: Build the Rust API image (multi-stage, see Dockerfile).
+# Layer cache: every build runs on a fresh machine with an empty Docker cache, so the Dockerfile's
+# dependency layer only saves time when the previous build stage is pulled from the registry.
+# Step 0: Pull the last build stage (:build-cache). The first build has none; that is fine.
+- name: 'gcr.io/cloud-builders/docker'
+  entrypoint: 'bash'
+  args:
+  - '-c'
+  - 'docker pull gcr.io/all-projects-292200/coderprabhu-api:build-cache || echo "No build cache yet"'
+
+# Step 0b: Build only the build stage, reusing cached layers. When Cargo.toml and Cargo.lock are
+# unchanged (and rust:1-trixie has not been updated), the dependency compile is skipped.
+- name: 'gcr.io/cloud-builders/docker'
+  args:
+  - 'build'
+  - '--target'
+  - 'build'
+  - '--cache-from'
+  - 'gcr.io/all-projects-292200/coderprabhu-api:build-cache'
+  - '-t'
+  - 'gcr.io/all-projects-292200/coderprabhu-api:build-cache'
+  - '.'
+
+# Step 1: Build the Rust API image (multi-stage, see Dockerfile); the build stage comes from step 0b.
 # Tagged :$BUILD_ID (immutable; what gets deployed) and :latest (for manual runs and `kubectl apply`).
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - 'build'
+  - '--cache-from'
+  - 'gcr.io/all-projects-292200/coderprabhu-api:build-cache'
   - '-t'
   - 'gcr.io/all-projects-292200/coderprabhu-api:latest'
   - '-t'
   - 'gcr.io/all-projects-292200/coderprabhu-api:$BUILD_ID'
   - '.'
 
-# Step 2: Push both tags before the Deployment pulls the image.
+# Step 2: Push all tags (:latest, :$BUILD_ID and :build-cache for the next build) before the
+# Deployment pulls the image.
 - name: 'gcr.io/cloud-builders/docker'
   args: ['push', '--all-tags', 'gcr.io/all-projects-292200/coderprabhu-api']
 
@@ -35,5 +60,6 @@ steps:
   - 'CLOUDSDK_COMPUTE_ZONE=us-west1-b'
   - 'CLOUDSDK_CONTAINER_CLUSTER=allprojects-v2'
 
-# A cold Rust release build (mongodb, rustls, LTO) takes several minutes on the default machine.
+# A cold Rust release build (mongodb, rustls, LTO) takes several minutes on the default machine;
+# with a cache hit only the app crate and the LTO link are rebuilt.
 timeout: 1800s

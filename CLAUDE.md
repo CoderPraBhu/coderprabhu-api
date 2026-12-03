@@ -75,6 +75,10 @@ Code layout: `src/main.rs` (config, runtime, graceful shutdown), `src/routes.rs`
   A build-stage smoke test fails the image if the binary exits within 3 s. Keep both.
 - The stub build appends `[lints.cargo] unused_dependencies = "allow"` to its copy of `Cargo.toml` (the stub uses
   no dependency, so cargo warned once per dependency in Cloud Build); the real build re-copies the original manifest.
+- Cloud Build machines start with an empty Docker cache, so `cloudbuild.yaml` pulls the previous build stage
+  (`:build-cache`), builds with `--cache-from` it and pushes it again. Cloud Build uses the legacy Docker builder
+  (`Step 1/12 :` log lines), where `--cache-from` works with plain pulled images. A new `rust:1-trixie` or a
+  changed `Cargo.toml`/`Cargo.lock` means a full dependency rebuild (expected).
 - Cloud Build deploys the immutable `:$BUILD_ID` tag (it rewrites `:latest` in the manifest before `kubectl apply`),
   so every build rolls out a new pod, then waits for `kubectl rollout status` and fails if the pod doesn't get ready.
   Check what's live with `kubectl get deployment coderprabhu-api-app -o wide` (image tag = build ID).

@@ -102,6 +102,8 @@ async fn health() -> Json<serde_json::Value> {
 }
 
 /// First entry of `X-Forwarded-For` (set by the GKE load balancer), else the socket peer.
+/// Clients can send their own `X-Forwarded-For`, which the load balancer appends to, so this
+/// IP can be spoofed; fine for visitor stats, and the same as the Java app did.
 fn client_ip(headers: &HeaderMap, remote: SocketAddr) -> String {
     match headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
         Some(xff) => xff.split(',').next().unwrap_or("").trim().to_owned(),

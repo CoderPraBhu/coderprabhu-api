@@ -1,25 +1,18 @@
 steps:
-# Step 1: Generate access token and write Docker config for GCR
-- name: 'gcr.io/cloud-builders/gcloud'
-  entrypoint: 'bash'
+# Step 1: Build the Rust API image (multi-stage, see rust/Dockerfile).
+# Tagged :latest (used by the Deployment) and :$BUILD_ID (immutable, for rollbacks).
+- name: 'gcr.io/cloud-builders/docker'
   args:
-  - '-c'
-  - |
-    TOKEN=$(gcloud auth print-access-token)
-    echo "{\"auths\":{\"gcr.io\":{\"auth\":\"$(echo -n "oauth2accesstoken:$$TOKEN" | base64)\"}}}" > /docker-config/config.json
-  volumes:
-  - name: 'docker-config'
-    path: '/docker-config'
+  - 'build'
+  - '-t'
+  - 'gcr.io/all-projects-292200/coderprabhu-api:latest'
+  - '-t'
+  - 'gcr.io/all-projects-292200/coderprabhu-api:$BUILD_ID'
+  - 'rust'
 
-# Step 2: Run Gradle build with Jib using the token-based Docker config
-- name: 'gradle:8-jdk21'
-  entrypoint: 'gradle'
-  args: ['clean', 'jib']
-  env:
-  - 'DOCKER_CONFIG=/docker-config'
-  volumes:
-  - name: 'docker-config'
-    path: '/docker-config'
+# Step 2: Push both tags before the Deployment pulls :latest.
+- name: 'gcr.io/cloud-builders/docker'
+  args: ['push', '--all-tags', 'gcr.io/all-projects-292200/coderprabhu-api']
 
 # Step 3: Apply Kubernetes manifests to GKE cluster
 - name: 'gcr.io/cloud-builders/kubectl'
@@ -27,3 +20,6 @@ steps:
   env:
   - 'CLOUDSDK_COMPUTE_ZONE=us-west1-b'
   - 'CLOUDSDK_CONTAINER_CLUSTER=allprojects-v2'
+
+# A cold Rust release build (mongodb, rustls, LTO) takes several minutes on the default machine.
+timeout: 1800s

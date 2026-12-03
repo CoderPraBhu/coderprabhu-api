@@ -1,6 +1,6 @@
 steps:
 # Step 1: Build the Rust API image (multi-stage, see Dockerfile).
-# Tagged :latest (used by the Deployment) and :$BUILD_ID (immutable, for rollbacks).
+# Tagged :$BUILD_ID (immutable; what gets deployed) and :latest (for manual runs and `kubectl apply`).
 - name: 'gcr.io/cloud-builders/docker'
   args:
   - 'build'
@@ -10,13 +10,27 @@ steps:
   - 'gcr.io/all-projects-292200/coderprabhu-api:$BUILD_ID'
   - '.'
 
-# Step 2: Push both tags before the Deployment pulls :latest.
+# Step 2: Push both tags before the Deployment pulls the image.
 - name: 'gcr.io/cloud-builders/docker'
   args: ['push', '--all-tags', 'gcr.io/all-projects-292200/coderprabhu-api']
 
-# Step 3: Apply Kubernetes manifests to GKE cluster
+# Step 3: Apply the manifests with the image pinned to this build's tag. A new tag changes the
+# pod template, so every build rolls out a new pod (with :latest, an unchanged manifest kept the
+# old pod running). `kubectl get deployment coderprabhu-api-app -o wide` shows the deployed build ID.
 - name: 'gcr.io/cloud-builders/kubectl'
-  args: ['apply', '-f', 'k8s/']
+  entrypoint: 'bash'
+  args:
+  - '-c'
+  - |
+    sed -i 's|coderprabhu-api:latest|coderprabhu-api:$BUILD_ID|' k8s/coderprabhu-api-deployment.yaml
+    /builder/kubectl.bash apply -f k8s/
+  env:
+  - 'CLOUDSDK_COMPUTE_ZONE=us-west1-b'
+  - 'CLOUDSDK_CONTAINER_CLUSTER=allprojects-v2'
+
+# Step 4: Wait for the new pod to become ready; the build fails if it doesn't (e.g. crash loop).
+- name: 'gcr.io/cloud-builders/kubectl'
+  args: ['rollout', 'status', 'deployment/coderprabhu-api-app', '--timeout=180s']
   env:
   - 'CLOUDSDK_COMPUTE_ZONE=us-west1-b'
   - 'CLOUDSDK_CONTAINER_CLUSTER=allprojects-v2'

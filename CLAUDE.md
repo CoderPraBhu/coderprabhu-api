@@ -20,7 +20,7 @@ Default branch of this repo: `main`.
 - axum (HTTP) on tokio (2 worker threads), the official `mongodb` crate (rustls), serde, chrono + chrono-tz,
   tower-http (CORS), tracing, `ua-parser` with uap-core's `regexes.yaml` for User-Agent parsing
 - Image: multi-stage `Dockerfile` (rust builder → `gcr.io/distroless/cc-debian12:nonroot`), built and deployed by
-  `cloudbuild.yaml` (tags `:latest` and `:$BUILD_ID`, then `kubectl apply -f k8s/`)
+  `cloudbuild.yaml` (tags `:latest` and `:$BUILD_ID`, deploys `:$BUILD_ID`, waits for the rollout)
 
 ## Commands
 
@@ -72,7 +72,10 @@ Code layout: `src/main.rs` (config, runtime, graceful shutdown), `src/routes.rs`
 - The `Dockerfile` caches dependencies with a stub `main.rs`, then `touch`es `src/main.rs` before the real build:
   without that, `COPY` keeps older mtimes and cargo ships the stub (this caused a CrashLoopBackOff once).
   A build-stage smoke test fails the image if the binary exits within 3 s. Keep both.
-- The Deployment uses `:latest`, so a build that doesn't change `k8s/` does not restart the pod.
+- Cloud Build deploys the immutable `:$BUILD_ID` tag (it rewrites `:latest` in the manifest before `kubectl apply`),
+  so every build rolls out a new pod, then waits for `kubectl rollout status` and fails if the pod doesn't get ready.
+  Check what's live with `kubectl get deployment coderprabhu-api-app -o wide` (image tag = build ID).
+  A manual `kubectl apply -f k8s/` switches back to `:latest`.
 
 ## Dependency upgrades
 

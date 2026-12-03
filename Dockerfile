@@ -1,4 +1,4 @@
-# Build context: this directory (rust/). Cloud Build: see ../cloudbuild.yaml.
+# Build context: the repo root (see .dockerignore). Cloud Build: see cloudbuild.yaml.
 FROM rust:1-bookworm AS build
 WORKDIR /app
 

@@ -1,5 +1,5 @@
 steps:
-# Step 1: Build the Rust API image (multi-stage, see rust/Dockerfile).
+# Step 1: Build the Rust API image (multi-stage, see Dockerfile).
 # Tagged :latest (used by the Deployment) and :$BUILD_ID (immutable, for rollbacks).
 - name: 'gcr.io/cloud-builders/docker'
   args:
@@ -8,7 +8,7 @@ steps:
   - 'gcr.io/all-projects-292200/coderprabhu-api:latest'
   - '-t'
   - 'gcr.io/all-projects-292200/coderprabhu-api:$BUILD_ID'
-  - 'rust'
+  - '.'
 
 # Step 2: Push both tags before the Deployment pulls :latest.
 - name: 'gcr.io/cloud-builders/docker'

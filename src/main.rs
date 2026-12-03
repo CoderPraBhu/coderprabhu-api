@@ -1,5 +1,5 @@
 //! API for https://coderprabhu.com: records site visits in MongoDB and serves visitor stats.
-//! Rust port of the Spring Boot app in `../src/main/java`; see `../docs/RUST_VS_JAVA.md`.
+//! Rust port of the former Spring Boot app (branch `prerust`); see `docs/RUST_VS_JAVA.md`.
 
 mod device;
 mod routes;
